@@ -1,0 +1,132 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Private Admin Registration</title>
+
+<style>
+body {
+  background: #101827;
+  color: white;
+  font-family: Arial, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  margin: 0;
+}
+.container {
+  background: #1e293b;
+  padding: 30px;
+  border-radius: 15px;
+  width: 90%;
+  max-width: 400px;
+}
+h2 {
+  color: #fbbf24;
+  text-align: center;
+}
+input, button {
+  width: 100%;
+  padding: 14px;
+  margin-top: 15px;
+  box-sizing: border-box;
+  border: none;
+  border-radius: 7px;
+}
+button {
+  background: #fbbf24;
+  font-weight: bold;
+  cursor: pointer;
+}
+#message {
+  text-align: center;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h2>EMBU UPHOLSTERY</h2>
+<h3>Private Admin Registration</h3>
+
+<form id="adminForm">
+
+<input id="name" placeholder="Admin Full Name" required>
+
+<input id="email" type="email"
+placeholder="Admin Email Address" required>
+
+<input id="password" type="password"
+placeholder="Create Password (minimum 8 characters)"
+minlength="8" required>
+
+<button type="submit">CREATE ADMIN ACCOUNT</button>
+
+</form>
+
+<p id="message"></p>
+
+</div>
+
+<script type="module">
+import { createClient }
+from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+// Add your Supabase project details
+const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
+const SUPABASE_ANON_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY";
+
+const supabase = createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY
+);
+
+document.getElementById("adminForm")
+.addEventListener("submit", async (e) => {
+
+  e.preventDefault();
+
+  const name = document.getElementById("name").value;
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
+  const message = document.getElementById("message");
+
+  message.textContent = "Creating account...";
+
+  try {
+
+    // Call a trusted server-side function.
+    const { data, error } = await supabase.functions.invoke(
+      "create-admin",
+      {
+        body: { name, email, password }
+      }
+    );
+
+    if (error) throw error;
+
+    message.textContent =
+      "Admin account created successfully!";
+
+    message.style.color = "#4ade80";
+
+    document.getElementById("adminForm").reset();
+
+  } catch (error) {
+
+    message.textContent =
+      error.message || "Account creation failed.";
+
+    message.style.color = "#f87171";
+
+  }
+
+});
+</script>
+
+</body>
+</html>
