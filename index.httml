@@ -3,130 +3,206 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Private Admin Registration</title>
-
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Embu Upholstery | Admin Dashboard</title>
 <style>
-body {
-  background: #101827;
-  color: white;
-  font-family: Arial, sans-serif;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 100vh;
-  margin: 0;
+*{box-sizing:border-box}
+body{
+ margin:0;background:#101827;color:white;
+ font-family:Arial,sans-serif;padding:20px
 }
-.container {
-  background: #1e293b;
-  padding: 30px;
-  border-radius: 15px;
-  width: 90%;
-  max-width: 400px;
+.container{max-width:1000px;margin:auto}
+header{text-align:center;padding:20px}
+h1{color:#fbbf24}
+.card{
+ background:#1e293b;padding:22px;
+ border-radius:14px;margin:15px 0
 }
-h2 {
-  color: #fbbf24;
-  text-align: center;
+input,button,select{
+ width:100%;padding:13px;margin:8px 0;
+ border:0;border-radius:7px;font-size:15px
 }
-input, button {
-  width: 100%;
-  padding: 14px;
-  margin-top: 15px;
-  box-sizing: border-box;
-  border: none;
-  border-radius: 7px;
+button{background:#fbbf24;font-weight:bold;cursor:pointer}
+.hidden{display:none}
+.order{
+ background:#334155;padding:16px;
+ margin:12px 0;border-radius:10px
 }
-button {
-  background: #fbbf24;
-  font-weight: bold;
-  cursor: pointer;
-}
-#message {
-  text-align: center;
-}
+.order p{overflow-wrap:anywhere}
+.status{color:#fbbf24;font-weight:bold}
+img{max-width:120px;border-radius:8px;margin:5px}
 </style>
 </head>
-
 <body>
 <div class="container">
 
-<h2>EMBU UPHOLSTERY</h2>
-<h3>Private Admin Registration</h3>
+<header>
+<h1>EMBU UPHOLSTERY & ACCESSORIES</h1>
+<p>PRIVATE ADMINISTRATION DASHBOARD</p>
+</header>
 
-<form id="adminForm">
-
-<input id="name" placeholder="Admin Full Name" required>
-
-<input id="email" type="email"
-placeholder="Admin Email Address" required>
-
-<input id="password" type="password"
-placeholder="Create Password (minimum 8 characters)"
-minlength="8" required>
-
-<button type="submit">CREATE ADMIN ACCOUNT</button>
-
-</form>
-
+<section id="login" class="card">
+<h2>Admin Login</h2>
+<input id="email" type="email" placeholder="Admin Gmail" required>
+<input id="password" type="password" placeholder="Password" required>
+<button id="loginBtn">LOGIN</button>
 <p id="message"></p>
+</section>
+
+<section id="dashboard" class="hidden">
+<div class="card">
+<h2>Welcome, Administrator</h2>
+<button id="refreshBtn">REFRESH ORDERS</button>
+<button id="logoutBtn">LOG OUT</button>
+<p id="orderCount">Loading orders...</p>
+</div>
+
+<div class="card">
+<h2>Customer Orders</h2>
+<div id="orders">Loading...</div>
+</div>
+</section>
 
 </div>
 
 <script type="module">
-import { createClient }
+import {createClient}
 from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
-// Add your Supabase project details
-const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
-const SUPABASE_ANON_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY";
+// USE THE SAME PROJECT AS YOUR CUSTOMER WEBSITE
+const SUPABASE_URL="YOUR_SUPABASE_PROJECT_URL";
+const SUPABASE_KEY="YOUR_SUPABASE_PUBLISHABLE_KEY";
 
-const supabase = createClient(
-  SUPABASE_URL,
-  SUPABASE_ANON_KEY
-);
+const db=createClient(SUPABASE_URL,SUPABASE_KEY);
 
-document.getElementById("adminForm")
-.addEventListener("submit", async (e) => {
+const $=id=>document.getElementById(id);
 
-  e.preventDefault();
+async function verifyAdmin(user){
+ const {data,error}=await db
+ .from("admin_profiles")
+ .select("role")
+ .eq("id",user.id)
+ .single();
 
-  const name = document.getElementById("name").value;
-  const email = document.getElementById("email").value;
-  const password = document.getElementById("password").value;
-  const message = document.getElementById("message");
+ if(error || data?.role!=="admin"){
+  await db.auth.signOut();
+  throw new Error("You are not an authorized administrator.");
+ }
+}
 
-  message.textContent = "Creating account...";
+$("loginBtn").onclick=async()=>{
+ $("message").textContent="Signing in...";
 
-  try {
+ try{
+  const {data,error}=await db.auth.signInWithPassword({
+   email:$("email").value.trim(),
+   password:$("password").value
+  });
 
-    // Call a trusted server-side function.
-    const { data, error } = await supabase.functions.invoke(
-      "create-admin",
-      {
-        body: { name, email, password }
-      }
-    );
+  if(error)throw error;
 
-    if (error) throw error;
+  await verifyAdmin(data.user);
 
-    message.textContent =
-      "Admin account created successfully!";
+  $("login").classList.add("hidden");
+  $("dashboard").classList.remove("hidden");
 
-    message.style.color = "#4ade80";
+  await loadOrders();
 
-    document.getElementById("adminForm").reset();
+ }catch(error){
+  $("message").textContent=error.message;
+ }
+};
 
-  } catch (error) {
+async function loadOrders(){
+ $("orders").textContent="Loading orders...";
 
-    message.textContent =
-      error.message || "Account creation failed.";
+ const {data,error}=await db
+  .from("orders")
+  .select("*")
+  .order("created_at",{ascending:false});
 
-    message.style.color = "#f87171";
+ if(error){
+  $("orders").textContent="Could not load orders: "+error.message;
+  return;
+ }
 
-  }
+ $("orderCount").textContent=
+  "Total customer orders: "+data.length;
 
-});
+ $("orders").innerHTML="";
+
+ if(data.length===0){
+  $("orders").textContent="No customer orders yet.";
+  return;
+ }
+
+ data.forEach(order=>{
+  const card=document.createElement("div");
+  card.className="order";
+
+  const title=document.createElement("h3");
+  title.textContent="Order #"+order.id;
+
+  const details=document.createElement("pre");
+  details.style.whiteSpace="pre-wrap";
+  details.textContent=JSON.stringify(order,null,2);
+
+  const status=document.createElement("select");
+
+  ["Pending","Processing","Completed","Delivered","Cancelled"]
+   .forEach(value=>{
+    const option=document.createElement("option");
+    option.value=value;
+    option.textContent=value;
+    if(value.toLowerCase()===
+       String(order.status||"pending").toLowerCase()){
+      option.selected=true;
+    }
+    status.appendChild(option);
+   });
+
+  const update=document.createElement("button");
+  update.textContent="UPDATE ORDER STATUS";
+
+  update.onclick=async()=>{
+   const {error}=await db
+    .from("orders")
+    .update({status:status.value})
+    .eq("id",order.id);
+
+   if(error){
+    alert("Update failed: "+error.message);
+   }else{
+    alert("Order status updated!");
+    await loadOrders();
+   }
+  };
+
+  card.append(title,details,status,update);
+  $("orders").appendChild(card);
+ });
+}
+
+$("refreshBtn").onclick=loadOrders;
+
+$("logoutBtn").onclick=async()=>{
+ await db.auth.signOut();
+ location.reload();
+};
+
+// Restore an existing session securely.
+const {data:{session}}=await db.auth.getSession();
+
+if(session){
+ try{
+  await verifyAdmin(session.user);
+  $("login").classList.add("hidden");
+  $("dashboard").classList.remove("hidden");
+  await loadOrders();
+ }catch(error){
+  $("message").textContent=error.message;
+ }
+}
 </script>
-
 </body>
 </html>
